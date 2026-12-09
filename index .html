@@ -4,89 +4,597 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Logic Academy</title>
+
 <style>
+* {
+  box-sizing: border-box;
+}
+
 body {
-    font-family: Arial, sans-serif;
-    background: #101827;
-    color: white;
-    text-align: center;
-    padding: 30px;
+  margin: 0;
+  padding: 20px;
+  background: #0b1020;
+  color: white;
+  font-family: Arial, sans-serif;
 }
-.container {
-    max-width: 600px;
-    margin: auto;
-    background: #1e293b;
-    padding: 25px;
-    border-radius: 15px;
+
+.shell {
+  max-width: 950px;
+  margin: auto;
 }
-h1 { color: #38bdf8; }
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+h1 {
+  color: #53d8f5;
+  font-size: 35px;
+}
+
 button {
-    background: #0ea5e9;
-    color: white;
-    border: none;
-    padding: 12px 22px;
-    margin: 8px;
-    border-radius: 8px;
-    cursor: pointer;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: bold;
 }
-button:hover { background: #0284c7; }
-#result { color: #4ade80; font-weight: bold; }
+
+.restart {
+  background: #263450;
+  color: white;
+}
+
+.primary {
+  background: #53d8f5;
+  color: #071322;
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 15px 0;
+}
+
+.hud div {
+  background: #151e35;
+  padding: 15px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.hud span {
+  display: block;
+  color: #9ba9c5;
+  font-size: 12px;
+}
+
+.question {
+  background: #172541;
+  padding: 18px;
+  border-radius: 14px;
+  margin-bottom: 15px;
+}
+
+.question h2 {
+  font-size: 20px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  background: #101f3d;
+  border-radius: 15px;
+  border: 2px solid #344563;
+  touch-action: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #07101dcc;
+  padding: 15px;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay-card {
+  background: #172541;
+  padding: 25px;
+  text-align: center;
+  border-radius: 15px;
+  max-width: 400px;
+}
+
+.game-wrap {
+  position: relative;
+}
+
+.mobile-controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.mobile-controls button {
+  background: #263450;
+  color: white;
+  min-width: 50px;
+}
+
+@media(max-width:600px) {
+  body {
+    padding: 10px;
+  }
+
+  h1 {
+    font-size: 25px;
+  }
+
+  .hud {
+    gap: 5px;
+  }
+
+  .hud div {
+    padding: 10px 3px;
+  }
+}
 </style>
 </head>
+
 <body>
 
-<div class="container">
-    <h1>🧠 Logic Academy</h1>
-    <h2>Welcome to the Logic Game!</h2>
+<main class="shell">
 
-    <p id="question">What comes next? 2, 4, 6, 8, ?</p>
+<header>
+  <div>
+    <h1>Logic Academy</h1>
+    <p>Think fast. Choose wisely!</p>
+  </div>
+  <button class="restart" id="restartBtn">Restart</button>
+</header>
 
-    <button onclick="checkAnswer(10)">10</button>
-    <button onclick="checkAnswer(12)">12</button>
-    <button onclick="checkAnswer(14)">14</button>
+<section class="hud">
+  <div><span>LEVEL</span><strong id="levelText">1 / 2</strong></div>
+  <div><span>SCORE</span><strong id="scoreText">0</strong></div>
+  <div><span>TIME</span><strong id="timeText">90</strong></div>
+  <div><span>ENERGY</span><strong id="livesText">♥ ♥ ♥</strong></div>
+</section>
 
-    <p id="result"></p>
-    <p id="score">Score: 0</p>
+<section class="question">
+  <p id="levelName">LEVEL 1</p>
+  <h2 id="questionText">Press Start Game!</h2>
+  <p id="progressText">Challenge 1 / 5</p>
+</section>
 
-    <button onclick="nextQuestion()">Next Question</button>
+<div class="game-wrap">
+
+<canvas id="game" width="900" height="520"></canvas>
+
+<div class="overlay" id="overlay">
+  <div class="overlay-card">
+    <h2>Welcome to Logic Academy!</h2>
+    <p>Solve logic questions and collect the correct answers.</p>
+    <button class="primary" id="startBtn">Start Game</button>
+  </div>
 </div>
 
+</div>
+
+<div class="mobile-controls">
+  <button data-dir="up">▲</button>
+  <button data-dir="left">◀</button>
+  <button data-dir="down">▼</button>
+  <button data-dir="right">▶</button>
+</div>
+
+</main>
+
 <script>
-let score = 0;
-let currentQuestion = 0;
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
 
 const questions = [
-    { question: "What comes next? 2, 4, 6, 8, ?", answer: 10, options: [10, 12, 14] },
-    { question: "What comes next? 5, 10, 15, 20, ?", answer: 25, options: [25, 30, 35] },
-    { question: "What comes next? 1, 3, 5, 7, ?", answer: 9, options: [8, 9, 10] }
+  {q:"What number comes next? 2, 4, 6, 8, ...",a:"10",o:["9","10","12"]},
+  {q:"Which one does NOT belong?",a:"Carrot",o:["Apple","Banana","Carrot"]},
+  {q:"All Zips are Zaps. Mia is a Zip. Mia is a...",a:"Zap",o:["Zap","Mip","Cannot tell"]},
+  {q:"Complete the pattern: ▲ ■ ▲ ■ ▲ ...",a:"■",o:["▲","■","●"]},
+  {q:"I have 3 sides and 3 corners. What am I?",a:"Triangle",o:["Square","Circle","Triangle"]}
 ];
 
-function checkAnswer(answer) {
-    if (answer === questions[currentQuestion].answer) {
-        document.getElementById("result").innerText = "Correct Answer! 🎉";
-        score++;
-    } else {
-        document.getElementById("result").innerText = "Wrong Answer! Try Again.";
-    }
-    document.getElementById("score").innerText = "Score: " + score;
+const harder = [
+  {q:"What number comes next? 3, 6, 12, 24, ...",a:"48",o:["36","48","30"]},
+  {q:"Which word is the odd one out?",a:"Tuesday",o:["Tuesday","January","March"]},
+  {q:"A book is to reading as a fork is to...",a:"Eating",o:["Writing","Eating","Sleeping"]},
+  {q:"If yesterday was Monday, what day is tomorrow?",a:"Wednesday",o:["Tuesday","Wednesday","Thursday"]},
+  {q:"Find the missing number: 1, 1, 2, 3, 5, ...",a:"8",o:["6","7","8"]}
+];
+
+let level = 1;
+let index = 0;
+let score = 0;
+let lives = 3;
+let time = 90;
+let state = "ready";
+
+let player = {
+  x: W/2,
+  y: H-75,
+  r: 15,
+  speed: 245
+};
+
+let answers = [];
+let hazards = [];
+let keys = {};
+let flash = 0;
+
+function currentQuestions() {
+  return level === 1 ? questions : harder;
+}
+
+function shuffle(array) {
+  return [...array].sort(() => Math.random() - 0.5);
+}
+
+function makeAnswers() {
+  const item = currentQuestions()[index];
+
+  const positions = [W*.22, W*.5, W*.78];
+
+  answers = shuffle(item.o).map((label,i) => ({
+    label: label,
+    x: positions[i],
+    y: H*.55 + (i%2 ? 45 : -25),
+    r: 31
+  }));
+}
+
+function setQuestion() {
+  const item = currentQuestions()[index];
+
+  document.getElementById("questionText").textContent = item.q;
+
+  document.getElementById("progressText").textContent =
+    `Challenge ${index+1} / 5`;
+
+  document.getElementById("levelText").textContent =
+    `${level} / 2`;
+
+  document.getElementById("levelName").textContent =
+    level === 1 ? "LEVEL 1 - TUTORIAL" : "LEVEL 2 - HAZARD ZONE";
+
+  makeAnswers();
+}
+
+function updateHUD() {
+  document.getElementById("scoreText").textContent = score;
+  document.getElementById("timeText").textContent = Math.max(0,Math.ceil(time));
+  document.getElementById("livesText").textContent =
+    "♥ ".repeat(lives).trim() || "—";
+}
+
+function startGame() {
+  level = 1;
+  index = 0;
+  score = 0;
+  lives = 3;
+  time = 90;
+
+  player.x = W/2;
+  player.y = H-75;
+
+  hazards = [];
+  keys = {};
+
+  state = "playing";
+
+  document.getElementById("overlay").classList.add("hidden");
+
+  setQuestion();
+  updateHUD();
+}
+
+function endGame(win) {
+  state = win ? "won" : "lost";
+
+  const overlay = document.getElementById("overlay");
+  overlay.classList.remove("hidden");
+
+  overlay.querySelector("h2").textContent =
+    win ? "Congratulations!" : "Game Over!";
+
+  overlay.querySelector("p").textContent =
+    `Final Score: ${score}`;
+
+  document.getElementById("startBtn").textContent = "Play Again";
 }
 
 function nextQuestion() {
-    currentQuestion++;
-    if (currentQuestion >= questions.length) {
-        document.getElementById("question").innerText = "Game Completed! 🎉";
-        document.getElementById("result").innerText = "Your Final Score: " + score;
-        return;
+  score += 100;
+  index++;
+
+  if(index >= 5) {
+
+    if(level === 1) {
+      level = 2;
+      index = 0;
+      hazards = [];
+      player.x = W/2;
+      player.y = H-75;
+    } else {
+      endGame(true);
+      return;
     }
-    document.getElementById("question").innerText = questions[currentQuestion].question;
-    document.getElementById("result").innerText = "";
-    document.querySelectorAll(".container button").forEach((button, index) => {
-        if (index < 3) {
-            button.innerText = questions[currentQuestion].options[index];
-            button.onclick = () => checkAnswer(questions[currentQuestion].options[index]);
-        }
-    });
+  }
+
+  setQuestion();
+  updateHUD();
 }
+
+function wrongAnswer() {
+  lives--;
+  flash = 0.25;
+
+  if(lives <= 0) {
+    endGame(false);
+  }
+
+  updateHUD();
+}
+
+function draw() {
+
+  ctx.clearRect(0,0,W,H);
+
+  const gradient = ctx.createLinearGradient(0,0,W,H);
+
+  gradient.addColorStop(0,"#101f3d");
+  gradient.addColorStop(1,"#0b142b");
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0,0,W,H);
+
+  // Background grid
+
+  ctx.strokeStyle = "#253858";
+
+  for(let x=30;x<W;x+=45) {
+    ctx.beginPath();
+    ctx.moveTo(x,0);
+    ctx.lineTo(x,H);
+    ctx.stroke();
+  }
+
+  for(let y=25;y<H;y+=45) {
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.lineTo(W,y);
+    ctx.stroke();
+  }
+
+  // Answer circles
+
+  answers.forEach(a => {
+
+    ctx.beginPath();
+    ctx.arc(a.x,a.y,a.r,0,Math.PI*2);
+
+    ctx.fillStyle = "#1a3c55";
+    ctx.fill();
+
+    ctx.strokeStyle = "#58d7f2";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 16px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillText(a.label,a.x,a.y);
+
+  });
+
+  // Level 2 hazards
+
+  if(level === 2) {
+
+    hazards.forEach(h => {
+
+      ctx.fillStyle = "#ff719b";
+      ctx.fillRect(h.x,h.y,h.w,h.h);
+
+    });
+
+  }
+
+  // Player
+
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,player.r,0,Math.PI*2);
+
+  ctx.fillStyle = flash > 0 ? "#ff759e" : "#55d9f5";
+  ctx.fill();
+
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = "#082033";
+  ctx.font = "bold 11px Arial";
+  ctx.textAlign = "center";
+
+  ctx.fillText("YOU",player.x,player.y+4);
+}
+
+function collision(rect,c) {
+
+  const x = Math.max(rect.x,Math.min(c.x,rect.x+rect.w));
+  const y = Math.max(rect.y,Math.min(c.y,rect.y+rect.h));
+
+  return Math.hypot(c.x-x,c.y-y) < c.r;
+}
+
+function update(dt) {
+
+  if(state !== "playing") return;
+
+  time -= dt;
+
+  if(time <= 0) {
+    time = 0;
+    endGame(false);
+    return;
+  }
+
+  let dx = 0;
+  let dy = 0;
+
+  if(keys.ArrowLeft || keys.a) dx--;
+  if(keys.ArrowRight || keys.d) dx++;
+  if(keys.ArrowUp || keys.w) dy--;
+  if(keys.ArrowDown || keys.s) dy++;
+
+  const mag = Math.hypot(dx,dy) || 1;
+
+  player.x += dx/mag * player.speed * dt;
+  player.y += dy/mag * player.speed * dt;
+
+  player.x = Math.max(player.r,Math.min(W-player.r,player.x));
+  player.y = Math.max(player.r,Math.min(H-player.r,player.y));
+
+  // Moving hazards
+
+  if(level === 2) {
+
+    if(!hazards.length) {
+      hazards = [
+        {x:80,y:150,w:180,h:12,v:185},
+        {x:590,y:340,w:190,h:12,v:-215}
+      ];
+    }
+
+    hazards.forEach(h => {
+
+      h.x += h.v * dt;
+
+      if(h.x < 0 || h.x+h.w > W) {
+        h.v *= -1;
+      }
+
+      if(collision(h,player)) {
+        wrongAnswer();
+        player.x = W/2;
+        player.y = H-75;
+      }
+
+    });
+  }
+
+  // Answer collision
+
+  for(const a of answers) {
+
+    if(Math.hypot(player.x-a.x,player.y-a.y) < player.r+a.r) {
+
+      if(a.label === currentQuestions()[index].a) {
+        nextQuestion();
+      } else {
+        wrongAnswer();
+        player.x = W/2;
+        player.y = H-75;
+      }
+
+      break;
+    }
+  }
+
+  if(flash > 0) flash -= dt;
+
+  updateHUD();
+}
+
+let lastFrame = 0;
+
+function gameLoop(now) {
+
+  const dt = Math.min((now-lastFrame)/1000 || 0,0.04);
+
+  lastFrame = now;
+
+  if(state === "playing") {
+    update(dt);
+  }
+
+  draw();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Keyboard controls
+
+window.addEventListener("keydown",e => {
+
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+  }
+
+  keys[e.key] = true;
+
+});
+
+window.addEventListener("keyup",e => {
+  keys[e.key] = false;
+});
+
+// Mobile controls
+
+document.querySelectorAll("[data-dir]").forEach(button => {
+
+  const directions = {
+    up:"ArrowUp",
+    down:"ArrowDown",
+    left:"ArrowLeft",
+    right:"ArrowRight"
+  };
+
+  const key = directions[button.dataset.dir];
+
+  button.addEventListener("pointerdown",e => {
+    e.preventDefault();
+    keys[key] = true;
+  });
+
+  ["pointerup","pointerleave","pointercancel"].forEach(event => {
+    button.addEventListener(event,() => {
+      keys[key] = false;
+    });
+  });
+
+});
+
+// Buttons
+
+document.getElementById("startBtn").addEventListener("click",startGame);
+
+document.getElementById("restartBtn").addEventListener("click",startGame);
+
+updateHUD();
+requestAnimationFrame(gameLoop);
+
 </script>
 
 </body>
